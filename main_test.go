@@ -98,19 +98,30 @@ func TestPatchHandler(t *testing.T) {
     }
 }
 
-func TestPatchHandlerBadJson(t *testing.T) {
+func TestPatchHandlerBadRequest(t *testing.T) {
     srv := &Server{}
-    body := strings.NewReader(`{"title"}`)
-    req := httptest.NewRequest(http.MethodPatch, "/tasks/1", body)
-    req.SetPathValue("id", "1")
-    rec := httptest.NewRecorder()
+    tests := []struct{
+        id string
+        title string
+        body string
+        wantErr int
+    }{
+        {id: "1", title: "broken json", body: `{"done":}`, wantErr: http.StatusBadRequest},
+        {id: "1", title: "empty body", body: `{}`, wantErr: http.StatusBadRequest},
+        {id: "1", title: "empty title", body: `{"title":""}`, wantErr: http.StatusBadRequest},
+    }
 
-    srv.patchHandler(rec, req)
+    for _, test := range tests {
+        bodys  := strings.NewReader(test.body)
+        req := httptest.NewRequest(http.MethodPatch, "/tasks/1", bodys)
+        req.SetPathValue("id", test.id)
+        rec := httptest.NewRecorder()
+        srv.patchHandler(rec, req)
 
-    want := http.StatusBadRequest
-    t.Logf("ожидали %d, получили %s", want, rec.Body.String())
-    if rec.Code != want {
-        t.Errorf("ожидали %d, получили %d", want, rec.Code)
+        t.Logf("[%s] тело ответа: %s", test.title, rec.Body.String())
+        if rec.Code != test.wantErr {
+            t.Errorf("[%s] ожидали %d, получили %d", test.title, test.wantErr, rec.Code)
+        }
     }
 }
 

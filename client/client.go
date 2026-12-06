@@ -130,41 +130,50 @@ func clientPatch(reader *bufio.Reader, url string) error {
 
 	switch choose {
 	case 1:
-		fmt.Println("Функция временно недоступна")
-	// 	newTitle, _ := reader.ReadString('\n')
-	// 	clearTitle := strings.TrimSpace(newTitle)
-	// 	if clearTitle == "" {
-	// 		return fmt.Errorf("errors: new title is empty: %w", err)
-	// 	}
+		fmt.Println("Введите новое название:")
+		newTitle, err := reader.ReadString('\n')
+		if err != nil {
+			return fmt.Errorf("errors read title: %w", err)
+		}
+		clearTitle := strings.TrimSpace(newTitle)
+		if clearTitle == "" {
+			return errors.New("errors: new title is empty")
+		}
+		info := TitleTaks{
+			Title: clearTitle,
+		}
 
-	// 	bodyTitle := fmt.Sprintf(`{"title":"%s"}`, clearTitle)
-	// 	req, err := http.NewRequest(http.MethodPatch, url, strings.NewReader(bodyTitle))
-	// 	if err != nil {
-	// 		return fmt.Errorf("errors create new request: %w", err)
-	// 	}
-	// 	req.Header.Set("Content-Type", "application/json")
+		bodyTitle, err := json.Marshal(info)
+		if err != nil {
+			return fmt.Errorf("errors marshal json: %w", err)
+		}
+		req, err := http.NewRequest(http.MethodPatch, urlz, bytes.NewReader(bodyTitle))
+		if err != nil {
+			return fmt.Errorf("errors create new request: %w", err)
+		}
+		req.Header.Set("Content-Type", "application/json")
 
-	// 	resp, err := client.Do(req)
-	// 	if err != nil {
-	// 		return fmt.Errorf("errors do request: %w", err)
-	// 	}
+		resp, err := client.Do(req)
+		if err != nil {
+			return fmt.Errorf("errors do request: %w", err)
+		}
 
-	// 	defer resp.Body.Close()
+		defer resp.Body.Close()
 
-	// 	if resp.StatusCode != http.StatusOK {
-	// 		body, err := io.ReadAll(resp.Body)
-	// 		if err != nil {
-	// 			return fmt.Errorf("errors read response body: %w", err)
-	// 		}
-	// 		return fmt.Errorf("return code %d - %s", resp.StatusCode, body)
-	// 	}
+		if resp.StatusCode != http.StatusOK {
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return fmt.Errorf("errors read response body: %w", err)
+			}
+			return fmt.Errorf("return code %d - %s", resp.StatusCode, body)
+		}
 
-	// 	var updateTitle Task
+		var updateTitle Task
 
-	// 	if err := json.NewDecoder(resp.Body).Decode(&updateTitle); err != nil {
-	// 		return fmt.Errorf("errors decode: %w", err)
-	// 	}
-	// 	fmt.Println("Successfully changed")
+		if err := json.NewDecoder(resp.Body).Decode(&updateTitle); err != nil {
+			return fmt.Errorf("errors decode: %w", err)
+		}
+		fmt.Println("Successfully changed")
 
 	case 2:
 		fmt.Println("Какое значение поставить:")
