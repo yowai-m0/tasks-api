@@ -28,7 +28,8 @@ type Task struct {
 }
 
 type TaskDone struct {
-	Done bool `json:"done"`
+	Title *string `json:"title"`
+	Done  *bool   `json:"done"`
 }
 
 func getID(r *http.Request) (int, error) {
@@ -37,7 +38,7 @@ func getID(r *http.Request) (int, error) {
 		return 0, err
 	}
 	if id <= 0 {
-		return 0, errors.New("Invalid id") 
+		return 0, errors.New("Invalid id")
 	}
 	return id, nil
 }
@@ -218,16 +219,32 @@ func (s *Server) patchHandler(w http.ResponseWriter, r *http.Request) {
 		created_at time.Time
 	)
 
-	task := TaskDone{
-		Done: done,
-	}
+	var task TaskDone
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
 		http.Error(w, "Errors decode data", http.StatusBadRequest)
 		return
 	}
 
-	err = s.db.QueryRowContext(ctx, "UPDATE tasks SET done = $1 WHERE id = $2 RETURNING id, title, done, created_at",
-		task.Done, id).Scan(&id, &title, &done, &created_at)
+	if task.Title == nil && task.Done == nil {
+		http.Error(w, "nothing to update", http.StatusBadRequest)
+		return
+	}
+
+	if task.Title != nil {
+		if len([]rune(*task.Title)) == 0 {
+			http.Error(w, "errors: invalid title", http.StatusBadRequest)
+			return
+		} 
+	}
+
+	err = s.db.QueryRowContext(ctx, 
+		`UPDATE tasks 
+		SET title = COALESCE($1, title),
+			done = COALESCE($2, done)
+		WHERE id = $3
+		RETURNING id, title, done, created_at`, task.Title, task.Done, id,
+		).Scan(&id, &title, &done, &created_at)
+
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "Errors not found", http.StatusNotFound)
