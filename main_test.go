@@ -125,6 +125,33 @@ func TestPatchHandlerBadRequest(t *testing.T) {
     }
 }
 
+func TestPatchHandlerId(t *testing.T) {
+    srv := &Server{}
+    tests:= []struct{
+        id string
+        body string
+        wantErr int
+    }{
+        {id: "abc", body: `{"done":true}`, wantErr: http.StatusBadRequest},
+        {id: "0", body: `{"done":true}`, wantErr: http.StatusBadRequest},
+        {id: "-5", body: `{"done":true}`, wantErr: http.StatusBadRequest},
+    }
+
+    for _, test := range tests {
+        url := fmt.Sprintf("/tasks/%s", test.id)
+        bodys := strings.NewReader(test.body)
+        req := httptest.NewRequest(http.MethodPatch, url, bodys)
+        req.SetPathValue("id", test.id)
+        rec := httptest.NewRecorder()
+        srv.patchHandler(rec, req)
+
+        t.Logf("[%s] тело ответа: %s", test.id, rec.Body.String())
+        if rec.Code != test.wantErr {
+            t.Errorf("[%s] ожидали %d, получили %d", test.id, test.wantErr, rec.Code)
+        }
+    }
+}
+
 func TestGetID(t *testing.T) {
     tests := []struct{
         name string
