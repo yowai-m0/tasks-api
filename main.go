@@ -8,12 +8,13 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
+	// "os"
 	"strconv"
+	"tasks-api/config"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/joho/godotenv"
+	// "github.com/joho/godotenv"
 )
 
 type Server struct {
@@ -271,20 +272,12 @@ func (s *Server) patchHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	err := godotenv.Load()
+	res, err := config.Load()
 	if err != nil {
-		log.Fatal("Ошибка загрузки .env файла:", err)
+		log.Println("errors load data")
 	}
-
-	host := os.Getenv("DB_HOST")
-	port := os.Getenv("DB_PORT")
-	dbName := os.Getenv("DB_NAME")
-	password := os.Getenv("DB_PASSWORD")
-	user := os.Getenv("DB_USER")
-
-	connectStr := fmt.Sprintf("host=%s port=%s dbname=%s user=%s password=%s sslmode=disable",
-		host, port, dbName, user, password)
-
+	connectStr := res.DSN()
+	
 	db, err := sql.Open("pgx", connectStr)
 	if err != nil {
 		fmt.Println("Errors open db", err)
