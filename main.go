@@ -8,10 +8,11 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	// "os"
 	"strconv"
-	"tasks-api/config"
 	"time"
+
+	"tasks-api/config"
+	"tasks-api/models"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	// "github.com/joho/godotenv"
@@ -19,13 +20,6 @@ import (
 
 type Server struct {
 	db *sql.DB
-}
-
-type Task struct {
-	ID         int       `json:"id"`
-	Title      string    `json:"title"`
-	Done       bool      `json:"done"`
-	Created_at time.Time `json:"created_at"`
 }
 
 type TaskDone struct {
@@ -47,7 +41,7 @@ func getID(r *http.Request) (int, error) {
 func (s *Server) getHadnler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	dataColums := make([]Task, 0)
+	dataColums := make([]models.Task, 0)
 
 	rows, err := s.db.QueryContext(ctx, "SELECT id, title, done, created_at FROM tasks")
 	if err != nil {
@@ -70,7 +64,7 @@ func (s *Server) getHadnler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		dataColums = append(dataColums, Task{
+		dataColums = append(dataColums, models.Task{
 			ID:         id,
 			Title:      title,
 			Done:       done,
@@ -99,7 +93,7 @@ func (s *Server) getHandlerPath(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var (
-		tasks      Task
+		tasks      models.Task
 		title      string
 		done       bool
 		created_at time.Time
@@ -111,7 +105,7 @@ func (s *Server) getHandlerPath(w http.ResponseWriter, r *http.Request) {
 		&created_at,
 	)
 
-	tasks = Task{
+	tasks = models.Task{
 		ID:         id,
 		Title:      title,
 		Done:       done,
@@ -137,7 +131,7 @@ func (s *Server) getHandlerPath(w http.ResponseWriter, r *http.Request) {
 func (s *Server) postHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
-	var tasks Task
+	var tasks models.Task
 	if err := json.NewDecoder(r.Body).Decode(&tasks); err != nil {
 		http.Error(w, "Errors decode data", http.StatusBadRequest)
 		return
@@ -160,7 +154,7 @@ func (s *Server) postHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "errors invalid data", http.StatusInternalServerError)
 		return
 	}
-	tasks = Task{
+	tasks = models.Task{
 		ID:         id,
 		Title:      title,
 		Done:       done,
@@ -235,16 +229,16 @@ func (s *Server) patchHandler(w http.ResponseWriter, r *http.Request) {
 		if len([]rune(*task.Title)) == 0 {
 			http.Error(w, "errors: invalid title", http.StatusBadRequest)
 			return
-		} 
+		}
 	}
 
-	err = s.db.QueryRowContext(ctx, 
+	err = s.db.QueryRowContext(ctx,
 		`UPDATE tasks 
 		SET title = COALESCE($1, title),
 			done = COALESCE($2, done)
 		WHERE id = $3
 		RETURNING id, title, done, created_at`, task.Title, task.Done, id,
-		).Scan(&id, &title, &done, &created_at)
+	).Scan(&id, &title, &done, &created_at)
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -257,7 +251,7 @@ func (s *Server) patchHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	tasks := Task{
+	tasks := models.Task{
 		ID:         id,
 		Title:      title,
 		Done:       done,
@@ -277,7 +271,7 @@ func main() {
 		log.Println("errors load data")
 	}
 	connectStr := res.DSN()
-	
+
 	db, err := sql.Open("pgx", connectStr)
 	if err != nil {
 		fmt.Println("Errors open db", err)
