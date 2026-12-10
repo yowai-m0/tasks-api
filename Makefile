@@ -2,16 +2,16 @@
 
 # Запуск сервера
 run:
-	go run ./cmd/server
+	@go run ./cmd/server
 
 # Сбор бинарника
 build:
-	go build -o tasks-api ./cmd/server
+	@go build -o tasks-api ./cmd/server
 
 # Запуск тестов
 test:
-	go test ./... -v
+	@go test ./... -v
 
 # Форматирование кода
 fmt:
-	gofmt -w .
+	@gofmt -w .
