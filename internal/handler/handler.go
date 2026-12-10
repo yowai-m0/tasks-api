@@ -7,15 +7,24 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"tasks-api/internal/models"
 	"tasks-api/internal/storage"
 	"time"
 )
 
-type Handler struct {
-	storage *storage.Storage
+type StorageInterface interface {
+	GetAll(ctx context.Context) ([]models.Task, error)
+	GetByID(ctx context.Context, id int) (models.Task, error)
+	Create(ctx context.Context, title string) (models.Task, error)
+	Delete(ctx context.Context, id int) error
+	Patch(ctx context.Context, id int, title *string, done *bool) (models.Task, error)
 }
 
-func New(s *storage.Storage) *Handler {
+type Handler struct {
+	storage StorageInterface
+}
+
+func New(s StorageInterface) *Handler {
 	return &Handler{storage: s}
 }
 
