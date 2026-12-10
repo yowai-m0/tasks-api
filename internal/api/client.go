@@ -82,9 +82,9 @@ func (c *Client) PatchTask(id int, title *string, done *bool) (models.Task, erro
 		return models.Task{}, fmt.Errorf("errors marhal json: %w", err)
 	}
 
-    url := fmt.Sprintf("%s/tasks/%d", c.baseURL, id)
+	url := fmt.Sprintf("%s/tasks/%d", c.baseURL, id)
 
-    // ВРЕМЕННАЯ ОТЛАДКА
+	// ВРЕМЕННАЯ ОТЛАДКА
 	fmt.Printf("[DEBUG] PATCH %s\n", url)
 	fmt.Printf("[DEBUG] Body: %s\n", string(body))
 
