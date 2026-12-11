@@ -16,10 +16,12 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	err := godotenv.Load()
-	if err != nil {
-		return Config{}, fmt.Errorf("errors load data: %w", err)
-	}
+	_ = godotenv.Load()
+
+	// err := godotenv.Load()
+	// if err != nil {
+	// 	return Config{}, fmt.Errorf("errors load data: %w", err)
+	// }
 
 	connect := Config{
 		Host:     os.Getenv("DB_HOST"),
