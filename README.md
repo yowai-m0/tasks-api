@@ -1,19 +1,114 @@
-# Tasks API
+<div align="center">
 
-REST API для списка задач на Go (`net/http`) и PostgreSQL (`database/sql` + драйвер `pgx`).
-Учебный проект для отработки HTTP, работы с базой данных, контекстов и конфигурации через переменные окружения.
+# 📝 Tasks API
 
-## Возможности
+**REST API для управления списком задач на Go**
 
-| Метод    | Путь           | Описание                                  |
-|----------|----------------|-------------------------------------------|
-| `POST`   | `/tasks`       | Создать задачу                            |
-| `GET`    | `/tasks`       | Получить список всех задач                |
-| `GET`    | `/tasks/{id}`  | Получить задачу по id                     |
-| `PATCH`  | `/tasks/{id}`  | Изменить название и/или статус задачи     |
-| `DELETE` | `/tasks/{id}`  | Удалить задачу                            |
+![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-## Модель задачи
+Учебный проект, демонстрирующий чистую архитектуру, работу с PostgreSQL,<br>
+тестирование, Docker и миграции.
+
+[Быстрый старт](#-быстрый-старт) •
+[Команды](#-команды-makefile) •
+[API](#-api) •
+[Тесты](#-тестирование) •
+[Структура](#-структура-проекта)
+
+</div>
+
+---
+
+## ✨ Возможности
+
+- 🛡️ **Защита от SQL-инъекций** — параметризованные запросы (`$1`, `$2`)
+- ⚡ **Один запрос вместо двух** — `INSERT ... RETURNING` и `UPDATE ... RETURNING` сразу возвращают готовую строку
+- 🎯 **Корректный PATCH** — указатели `*string` и `*bool` отличают «поле не прислали» от `false`
+- ⏱️ **Таймауты** — `context` с лимитом 3 секунды на каждый запрос к базе (`QueryContext`)
+- 🧱 **Clean Architecture** — разделение на слои
+- 💻 **Консольный клиент** — для удобного тестирования API
+
+## 🛠 Стек технологий
+
+| Категория | Технология |
+|:--|:--|
+| Язык | Go 1.22+ (`net/http`) |
+| База данных | PostgreSQL |
+| Драйвер БД | pgx (`database/sql`) |
+| Миграции | golang-migrate |
+| Инфраструктура | Docker, Docker Compose |
+| Тестирование | `testing` + `httptest`, моки для БД |
+
+## 🚀 Быстрый старт
+
+Самый быстрый способ — Docker. Понадобится только установленный Docker.
+
+**1. Клонируйте репозиторий**
+
+```bash
+git clone https://github.com/твой_ник/tasks-api.git
+cd tasks-api
+```
+
+**2. Запустите базу данных и сервер**
+
+```bash
+make up
+# или: docker compose up -d --build
+```
+
+**3. Примените миграции** (создайте таблицы в базе)
+
+```bash
+make migrate-up
+```
+
+✅ Готово! Сервер доступен по адресу **http://localhost:8080**
+
+<details>
+<summary><b>Запуск без Docker</b></summary>
+
+<br>
+
+1. Скопируйте `.env.example` в `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+2. Укажите в `.env` данные для подключения к локальному PostgreSQL.
+3. Запустите сервер:
+   ```bash
+   make run
+   ```
+
+</details>
+
+## 🧰 Команды Makefile
+
+| Команда | Действие |
+|:--|:--|
+| `make up` | Запустить контейнеры в фоне |
+| `make rebuild` | ⚠️ Полностью сбросить базу и пересобрать контейнеры |
+| `make migrate-up` | Применить миграции БД |
+| `make migrate-down` | Откатить последнюю миграцию |
+| `make login` | Зайти в консоль базы данных |
+| `make test` | Запустить все юнит-тесты |
+| `make run-client` | Запустить консольный клиент (без Docker) |
+
+## 📡 API
+
+### Эндпоинты
+
+| Метод | Путь | Описание |
+|:--|:--|:--|
+| `GET` | `/tasks` | Получить список всех задач |
+| `GET` | `/tasks/{id}` | Получить задачу по ID |
+| `POST` | `/tasks` | Создать новую задачу |
+| `PATCH` | `/tasks/{id}` | Частично обновить задачу (`title` или `done`) |
+| `DELETE` | `/tasks/{id}` | Удалить задачу |
+
+### Модель задачи
 
 ```json
 {
@@ -24,195 +119,43 @@ REST API для списка задач на Go (`net/http`) и PostgreSQL (`dat
 }
 ```
 
-| Поле         | Описание                                                        |
-|--------------|-----------------------------------------------------------------|
-| `id`         | Выдаётся базой автоматически                                    |
-| `title`      | Название, обязательное, не длиннее 100 символов                 |
-| `done`       | Выполнена ли задача, по умолчанию `false`                       |
-| `created_at` | Время создания, проставляется базой автоматически               |
+### Примеры запросов
 
-## Тела запросов
-
-Создание (`POST /tasks`):
-
-```json
-{"title": "Купить молоко"}
-```
-
-Обновление (`PATCH /tasks/{id}`): можно прислать одно поле или оба, пропущенные поля не меняются.
-
-```json
-{"title": "Новое название"}
-```
-
-```json
-{"done": true}
-```
-
-```json
-{"title": "Новое название", "done": false}
-```
-
-## Валидация
-
-- `title` не должен быть пустым
-- `id` в пути должен быть числом
-- тело запроса должно быть корректным JSON
-- в `PATCH` нужно прислать хотя бы одно поле (`title` или `done`), пустое тело `{}` даёт 400
-- `title` в `PATCH` проверяется так же, как при создании
-
-## Коды ответов
-
-| Код | Когда возвращается                                                                     |
-|-----|----------------------------------------------------------------------------------------|
-| 200 | Успешное чтение или обновление                                                         |
-| 201 | Задача создана                                                                         |
-| 204 | Задача удалена (ответ без тела)                                                        |
-| 400 | Некорректный JSON, неверный `id`, не прошла валидация или в `PATCH` нет ни одного поля |
-| 404 | Задача с таким `id` не найдена                                                         |
-| 500 | Ошибка на стороне сервера или базы данных                                              |
-
-## Технологии и приёмы
-
-- `net/http`: маршрутизация с указанием метода прямо в пути (Go 1.22+)
-- `database/sql` + `pgx`: работа с PostgreSQL
-- параметризованные запросы (`$1`, `$2`) для защиты от SQL-инъекций
-- `INSERT ... RETURNING` и `UPDATE ... RETURNING` для получения готовой строки одним запросом
-- указатели `*string` и `*bool` в структуре запроса, чтобы отличать «поле не прислали» от `false`
-- `UPDATE ... COALESCE(...)`: обновление только присланных полей одним запросом
-- `context` с таймаутом 3 секунды на каждый запрос к базе (`QueryContext`, `QueryRowContext`, `ExecContext`)
-- конфигурация через переменные окружения и файл `.env` (`godotenv`)
-- обработка ошибок с правильными HTTP-статусами, различие «не найдено» (`sql.ErrNoRows`) и ошибки базы
-
-## Требования
-
-- Go 1.22 или новее
-- PostgreSQL
-- Docker (необязательно, для запуска PostgreSQL в контейнере)
-
-## Запуск
-
-### 1. PostgreSQL
-
-Пример запуска в Docker (порт `5433` на компьютере, `5432` внутри контейнера):
+**Создать задачу:**
 
 ```bash
-docker run --name my-postgres -e POSTGRES_PASSWORD=your_password -p 5433:5432 -d postgres:16
+curl -X POST http://localhost:8080/tasks \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Купить молоко"}'
 ```
 
-### 2. База и таблица
-
-Создайте базу и таблицу, например через `psql` или pgAdmin:
-
-```sql
-CREATE DATABASE "tasksApi";
-```
-
-В созданной базе:
-
-```sql
-CREATE TABLE tasks (
-    id SERIAL PRIMARY KEY,
-    title VARCHAR(100) NOT NULL,
-    done BOOLEAN DEFAULT false,
-    created_at TIMESTAMP DEFAULT NOW()
-);
-```
-
-### 3. Настройка окружения
-
-Скопируйте `.env.example` в `.env` и укажите свои значения:
-
-```
-DB_HOST=localhost
-DB_PORT=5433
-DB_NAME=tasksApi
-DB_USER=postgres
-DB_PASSWORD=your_password
-```
-
-Файл `.env` добавлен в `.gitignore` и не попадает в репозиторий.
-
-### 4. Запуск сервера
+**Обновить только статус:**
 
 ```bash
-go run main.go
+curl -X PATCH http://localhost:8080/tasks/1 \
+  -H "Content-Type: application/json" \
+  -d '{"done": true}'
 ```
 
-Сервер стартует на `http://localhost:8080`.
+## 🧪 Тестирование
 
-## Консольный клиент
-
-В папке `client` лежит консольная программа для работы с API через меню. Перед запуском должен работать сервер.
+HTTP-хендлеры покрыты юнит-тестами. В них используется `mockStorage`, реализующий интерфейс `StorageInterface`, поэтому логику хендлеров (валидацию, коды ответов) можно проверять без подключения к реальной базе.
 
 ```bash
-go run ./client
+make test
 ```
 
-Меню: создать задачу, показать список, изменить название или статус, удалить задачу, выход.
+## 📂 Структура проекта
 
-## Примеры запросов
-
-### PowerShell
-
-Создать задачу:
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:8080/tasks -ContentType "application/json" -Body '{"title":"Buy milk"}'
+```text
+tasks-api/
+├── cmd/                  # Точки входа (сервер и консольный клиент)
+├── internal/
+│   ├── api/              # HTTP-клиент для общения с API
+│   ├── handler/          # HTTP-хендлеры, роутинг, валидация
+│   ├── storage/          # Работа с базой данных (SQL-запросы)
+│   └── models/           # Структуры данных (Task)
+├── migrations/           # SQL-файлы миграций
+├── Dockerfile
+└── docker-compose.yml
 ```
-
-Для русского текста в Windows PowerShell 5.1 передавайте тело байтами в UTF-8:
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:8080/tasks -ContentType "application/json" -Body ([System.Text.Encoding]::UTF8.GetBytes('{"title":"Купить молоко"}'))
-```
-
-Получить все задачи:
-
-```powershell
-Invoke-RestMethod http://localhost:8080/tasks
-```
-
-Получить задачу по id:
-
-```powershell
-Invoke-RestMethod http://localhost:8080/tasks/1
-```
-
-Отметить задачу выполненной:
-
-```powershell
-Invoke-RestMethod -Method Patch -Uri http://localhost:8080/tasks/1 -ContentType "application/json" -Body '{"done":true}'
-```
-
-Изменить название:
-
-```powershell
-Invoke-RestMethod -Method Patch -Uri http://localhost:8080/tasks/1 -ContentType "application/json" -Body ([System.Text.Encoding]::UTF8.GetBytes('{"title":"Новое название"}'))
-```
-
-Удалить задачу:
-
-```powershell
-Invoke-RestMethod -Method Delete -Uri http://localhost:8080/tasks/1
-```
-
-### curl (Linux, macOS, Git Bash)
-
-```bash
-curl -X POST http://localhost:8080/tasks -d '{"title":"Купить молоко"}'
-curl http://localhost:8080/tasks
-curl http://localhost:8080/tasks/1
-curl -X PATCH http://localhost:8080/tasks/1 -d '{"done":true}'
-curl -X PATCH http://localhost:8080/tasks/1 -d '{"title":"Новое название"}'
-curl -X DELETE http://localhost:8080/tasks/1
-```
-
-## Что можно улучшить
-
-- тесты с базой данных (заглушка через интерфейс или тестовая БД): сейчас тесты проверяют только ответы, которые возвращаются до обращения к базе
-- разделить код по пакетам (обработчики, работа с базой, конфигурация)
-- логировать все ошибки базы, а не только часть
-- плавное завершение сервера (graceful shutdown)
-- `docker-compose` для запуска API и базы одной командой
-- миграции базы данных вместо ручного создания таблицы
