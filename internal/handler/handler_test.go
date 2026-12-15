@@ -53,13 +53,13 @@ func (m *mockStorage) Patch(ctx context.Context, id int, title *string, done *bo
 
 func TestBadJSON_EmptyTitle(t *testing.T) {
 	mock := &mockStorage{}
-	h := New(mock)
+	h := New(mock, nil)
 	body := fmt.Sprintln(`{"title":}`)
 	req := httptest.NewRequest(http.MethodPost, "/tasks", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
-	h.CreateTasks(rec, req)
+	h.CreateTask(rec, req)
 
 	want := http.StatusBadRequest
 	t.Logf("ожидали %d, получили %d", want, rec.Code)
@@ -70,7 +70,7 @@ func TestBadJSON_EmptyTitle(t *testing.T) {
 
 func TestPostLongTitle(t *testing.T) {
 	mock := &mockStorage{}
-	h := New(mock)
+	h := New(mock, nil)
 
 	longTitle := strings.Repeat("a", 101)
 	body := fmt.Sprintf(`{"title":"%s"}`, longTitle)
@@ -78,7 +78,7 @@ func TestPostLongTitle(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
-	h.CreateTasks(rec, req)
+	h.CreateTask(rec, req)
 
 	want := http.StatusBadRequest
 	t.Logf("ожидали %d, получили %d", want, rec.Code)
@@ -89,13 +89,13 @@ func TestPostLongTitle(t *testing.T) {
 
 func TestPostTitleEmpy(t *testing.T) {
 	mock := &mockStorage{}
-	h := New(mock)
+	h := New(mock, nil)
 
 	req := httptest.NewRequest(http.MethodPost, "/tasks", strings.NewReader(`{"title":""}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
-	h.CreateTasks(rec, req)
+	h.CreateTask(rec, req)
 
 	want := http.StatusBadRequest
 	t.Logf("ожидали %d, получили %d", want, rec.Code)
@@ -106,7 +106,7 @@ func TestPostTitleEmpy(t *testing.T) {
 
 func TestGetTaskByID_BadRequest(t *testing.T) {
 	mock := &mockStorage{}
-	h := New(mock)
+	h := New(mock, nil)
 
 	req := httptest.NewRequest(http.MethodPatch, "/tasks/abc", nil)
 	req.SetPathValue("id", "abc")
@@ -123,7 +123,7 @@ func TestGetTaskByID_BadRequest(t *testing.T) {
 
 func TestDeleteHandler(t *testing.T) {
 	mock := &mockStorage{}
-	h := New(mock)
+	h := New(mock, nil)
 
 	req := httptest.NewRequest(http.MethodDelete, "/tasks/abc", nil)
 	req.SetPathValue("id", "abc")
@@ -140,7 +140,7 @@ func TestDeleteHandler(t *testing.T) {
 
 func TestPatchHandler(t *testing.T) {
 	mock := &mockStorage{}
-	h := New(mock)
+	h := New(mock, nil)
 
 	req := httptest.NewRequest(http.MethodPatch, "/tasks/abc", nil)
 	req.SetPathValue("id", "abc")
@@ -157,7 +157,7 @@ func TestPatchHandler(t *testing.T) {
 
 func TestPatchBadRequest(t *testing.T) {
 	mock := &mockStorage{}
-	h := New(mock)
+	h := New(mock, nil)
 
 	tests := []struct {
 		id      string
@@ -187,7 +187,7 @@ func TestPatchBadRequest(t *testing.T) {
 
 func TestPatchID(t *testing.T) {
 	mock := &mockStorage{}
-	h := New(mock)
+	h := New(mock, nil)
 
 	tests := []struct {
 		id      string

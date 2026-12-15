@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"tasks-api/internal/models"
@@ -22,10 +22,11 @@ type StorageInterface interface {
 
 type Handler struct {
 	storage StorageInterface
+	logger *slog.Logger
 }
 
-func New(s StorageInterface) *Handler {
-	return &Handler{storage: s}
+func New(s StorageInterface, l *slog.Logger) *Handler {
+	return &Handler{storage: s, logger: l}
 }
 
 type TaskDone struct {
@@ -41,12 +42,12 @@ func getID(r *http.Request) (int, error) {
 	return id, nil
 }
 
-func responsedJSON(w http.ResponseWriter, status int, data interface{}) {
+func (h *Handler) responsedJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	if data != nil {
 		if err := json.NewEncoder(w).Encode(data); err != nil {
-			log.Printf("errors encoding json: %v", err)
+			h.logger.Warn("failed encoding json:", "error", err)
 		}
 	}
 }
@@ -57,11 +58,12 @@ func (h *Handler) GetTasks(w http.ResponseWriter, r *http.Request) {
 
 	tasks, err := h.storage.GetAll(ctx)
 	if err != nil {
+		h.logger.Error("failed get tasks", "error", err)
 		http.Error(w, "internal server errors", http.StatusInternalServerError)
 		return
 	}
 
-	responsedJSON(w, http.StatusOK, tasks)
+	h.responsedJSON(w, http.StatusOK, tasks)
 }
 
 func (h *Handler) GetTaskByID(w http.ResponseWriter, r *http.Request) {
@@ -70,25 +72,28 @@ func (h *Handler) GetTaskByID(w http.ResponseWriter, r *http.Request) {
 
 	id, err := getID(r)
 	if err != nil {
+		h.logger.Warn("failed get id for get tasks", "error", err, "id", id)
 		http.Error(w, "invalid id", http.StatusBadRequest)
 		return
 	}
 
 	task, err := h.storage.GetByID(ctx, id)
 	if errors.Is(err, storage.ErrNotFound) {
+		h.logger.Warn("tasks not found", "id", id)
 		http.Error(w, "errors: not found", http.StatusNotFound)
 		return
 	}
 
 	if err != nil {
+		h.logger.Error("failed to get tasks", "error", err, "id", id)
 		http.Error(w, "errors: internal server", http.StatusInternalServerError)
 		return
 	}
 
-	responsedJSON(w, http.StatusOK, task)
+	h.responsedJSON(w, http.StatusOK, task)
 }
 
-func (h *Handler) CreateTasks(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
@@ -97,22 +102,25 @@ func (h *Handler) CreateTasks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		h.logger.Warn("failed decode json", "error", err)
 		http.Error(w, "errors: json decoding", http.StatusBadRequest)
 		return
 	}
 
 	if input.Title == "" || len([]rune(input.Title)) > 100 {
+		h.logger.Warn("invalid title")
 		http.Error(w, "invalid title", http.StatusBadRequest)
 		return
 	}
 
 	task, err := h.storage.Create(ctx, input.Title)
 	if err != nil {
+		h.logger.Error("failed create tasks", "error", err, "title", input.Title)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
-	responsedJSON(w, http.StatusCreated, task)
+	h.responsedJSON(w, http.StatusCreated, task)
 }
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -121,17 +129,20 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	id, err := getID(r)
 	if err != nil {
+		h.logger.Warn("failed get id for delete", "error", err, "id", id)
 		http.Error(w, "invalid id", http.StatusBadRequest)
 		return
 	}
 
 	err = h.storage.Delete(ctx, id)
 	if errors.Is(err, storage.ErrNotFound) {
+		h.logger.Warn("failed not found", "errors", err)
 		http.Error(w, "errors: not found", http.StatusNotFound)
 		return
 	}
 
 	if err != nil {
+		h.logger.Error("failed delete task", "error", err, "id", id)
 		http.Error(w, "errors internal server", http.StatusInternalServerError)
 		return
 	}
@@ -145,36 +156,42 @@ func (h *Handler) PatchTask(w http.ResponseWriter, r *http.Request) {
 
 	id, err := getID(r)
 	if err != nil {
+		h.logger.Warn("failed get id", "errors", err)
 		http.Error(w, "invalid id", http.StatusBadRequest)
 		return
 	}
 
 	var input TaskDone
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		h.logger.Warn("failed decode json", "errors", err)
 		http.Error(w, "invalid json decoder", http.StatusBadRequest)
 		return
 	}
 
 	if input.Title == nil && input.Done == nil {
+		h.logger.Warn("nothing to update")
 		http.Error(w, "nothing to update", http.StatusBadRequest)
 		return
 	}
 
 	if input.Title != nil && len([]rune(*input.Title)) == 0 {
+		h.logger.Warn("invalid title")
 		http.Error(w, "invalid title", http.StatusBadRequest)
 		return
 	}
 
 	task, err := h.storage.Patch(ctx, id, input.Title, input.Done)
 	if errors.Is(err, storage.ErrNotFound) {
+		h.logger.Warn("task not found", "id", id)
 		http.Error(w, "not found errors", http.StatusNotFound)
 		return
 	}
 
 	if err != nil {
+		h.logger.Error("failed patch task", "error", err, "id", id)
 		http.Error(w, "internal server errors", http.StatusInternalServerError)
 		return
 	}
 
-	responsedJSON(w, http.StatusOK, task)
+	h.responsedJSON(w, http.StatusOK, task)
 }
