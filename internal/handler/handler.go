@@ -22,7 +22,7 @@ type StorageInterface interface {
 
 type Handler struct {
 	storage StorageInterface
-	logger *slog.Logger
+	logger  *slog.Logger
 }
 
 func New(s StorageInterface, l *slog.Logger) *Handler {
