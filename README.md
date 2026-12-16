@@ -7,9 +7,10 @@
 ![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![CI](https://img.shields.io/github/actions/workflow/status/yowai-m0/tasks-api/go.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)
 
 Учебный проект, демонстрирующий чистую архитектуру, работу с PostgreSQL,<br>
-тестирование, Docker и миграции.
+тестирование, Docker, миграции и CI на GitHub Actions.
 
 [Быстрый старт](#-быстрый-старт) •
 [Команды](#-команды-makefile) •
@@ -29,6 +30,7 @@
 - ⏱️ **Таймауты** — `context` с лимитом 3 секунды на каждый запрос к базе (`QueryContext`)
 - 🧱 **Clean Architecture** — разделение на слои
 - 💻 **Консольный клиент** — для удобного тестирования API
+- 🔄 **CI на GitHub Actions** — тесты запускаются автоматически при каждом push и pull request в `main`
 
 ## 🛠 Стек технологий
 
@@ -40,6 +42,7 @@
 | Миграции | golang-migrate |
 | Инфраструктура | Docker, Docker Compose |
 | Тестирование | `testing` + `httptest`, моки для БД |
+| CI | GitHub Actions |
 
 ## 🚀 Быстрый старт
 
@@ -145,10 +148,27 @@ HTTP-хендлеры покрыты юнит-тестами. В них испо
 make test
 ```
 
+### 🔄 Непрерывная интеграция (CI)
+
+Тесты автоматически запускаются в **GitHub Actions** (workflow `Go CI`, файл `.github/workflows/go.yml`):
+
+- при каждом `push` в ветку `main`
+- при каждом `pull request` в `main`
+
+Что делает pipeline:
+
+1. Забирает код (`actions/checkout`)
+2. Устанавливает Go 1.27.1 (`actions/setup-go`)
+3. Скачивает зависимости (`go mod download`)
+4. Запускает все тесты (`go test ./... -v`)
+
+Статус последнего запуска виден по бейджу **CI** в начале README и во вкладке **Actions** репозитория.
+
 ## 📂 Структура проекта
 
 ```text
 tasks-api/
+├── .github/workflows/    # CI: автоматический запуск тестов (GitHub Actions)
 ├── cmd/                  # Точки входа (сервер и консольный клиент)
 ├── internal/
 │   ├── api/              # HTTP-клиент для общения с API
